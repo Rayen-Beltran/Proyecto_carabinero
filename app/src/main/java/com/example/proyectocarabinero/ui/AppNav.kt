@@ -238,6 +238,8 @@ fun AppNav(vm: MainViewModel) {
     }
 
     if (showLogout) {
+
+
         AlertDialog(
             onDismissRequest = { showLogout = false },
             icon = { Icon(Icons.Default.Logout, null) },
