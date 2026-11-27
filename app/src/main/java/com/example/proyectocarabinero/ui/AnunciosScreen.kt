@@ -1,5 +1,8 @@
 package com.example.proyectocarabinero.ui
 
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -9,7 +12,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.proyectocarabinero.data.remote.Anuncio
 import com.example.proyectocarabinero.viewmodel.AnunciosViewModel
@@ -18,7 +23,17 @@ import com.example.proyectocarabinero.viewmodel.AnunciosViewModel
 fun AnunciosScreen(vm: AnunciosViewModel = viewModel()) {
     var editando by remember { mutableStateOf<Anuncio?>(null) }
     var mostrarForm by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> if (granted) vm.cargar() }
 
+    LaunchedEffect(Unit) {
+        val permiso = "android.permission.ACCESS_LOCAL_NETWORK"
+        if (ContextCompat.checkSelfPermission(context, permiso) != PackageManager.PERMISSION_GRANTED) {
+            launcher.launch(permiso)
+        }
+    }
     Scaffold(floatingActionButton = {
         FloatingActionButton(onClick = { editando = null; mostrarForm = true }) {
             Icon(Icons.Default.Add, "Nuevo anuncio")

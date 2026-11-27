@@ -19,7 +19,10 @@ class AnunciosViewModel : ViewModel() {
     fun cargar() = viewModelScope.launch {
         cargando = true; error = null
         try { anuncios = Net.anuncios.listar() }
-        catch (e: Exception) { error = "No se pudo conectar con el servidor" }
+        catch (e: Exception) {
+            android.util.Log.e("ANUNCIOS", "fallo al cargar", e)
+            error = "No se pudo conectar con el servidor"
+        }
         finally { cargando = false }
     }
 
