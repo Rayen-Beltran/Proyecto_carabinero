@@ -17,6 +17,7 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import androidx.core.content.FileProvider
 import java.io.File
+
 class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     companion object {
@@ -59,6 +60,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         loadDocs()
         return true
     }
+
     fun updateProfile(name: String, email: String, currentPass: String, newPass: String): String? {
         val u = user ?: return "Sesión no válida"
         if (!db.checkPassword(u.id, currentPass)) return "La contraseña actual es incorrecta"
@@ -67,6 +69,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         message = "Datos actualizados"
         return null
     }
+
     // ---------- Foto de perfil ----------
     var photoVersion by mutableStateOf(0)
         private set
@@ -168,5 +171,14 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         db.deleteDoc(doc.id)
         loadDocs()
         message = "Documento eliminado"
+    }
+
+    fun closeDb() {
+        db.close()
+    }
+
+    override fun onCleared() {
+        db.close()
+        super.onCleared()
     }
 }

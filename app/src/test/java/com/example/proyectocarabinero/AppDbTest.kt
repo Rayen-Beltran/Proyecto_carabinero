@@ -13,12 +13,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(
-    sdk = [35],
-    instrumentedPackages = [
-        "com.example.proyectocarabinero"
-    ]
-)
+@Config(sdk = [34])
+
 class AppDbTest {
 
     private lateinit var app: Application

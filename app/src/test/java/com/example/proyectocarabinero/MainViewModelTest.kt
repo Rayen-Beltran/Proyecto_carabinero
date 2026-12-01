@@ -1,4 +1,3 @@
-
 package com.example.proyectocarabinero
 
 import android.app.Application
@@ -17,7 +16,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [34])
 class MainViewModelTest {
 
     private lateinit var app: Application
@@ -42,6 +41,7 @@ class MainViewModelTest {
     @After
     fun limpiar() {
         vm.logout()
+        vm.closeDb()
 
         app.getSharedPreferences(
             "session",
@@ -164,6 +164,8 @@ class MainViewModelTest {
 
         assertNotNull(nuevoVm.user)
         assertEquals(vm.user!!.id, nuevoVm.user!!.id)
+
+        nuevoVm.closeDb()
     }
 
     @Test
@@ -178,6 +180,8 @@ class MainViewModelTest {
         val nuevoVm = MainViewModel(app)
 
         assertNull(nuevoVm.user)
+
+        nuevoVm.closeDb()
     }
 
     @Test
