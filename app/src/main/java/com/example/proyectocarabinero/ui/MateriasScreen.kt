@@ -19,15 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Assignment
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,20 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import java.io.File
-
-data class MateriaItem(
-    val id: Int,
-    val titulo: String,
-    val descripcion: String
-)
-
-val listaMaterias = listOf(
-    MateriaItem(1, "Materia 1", "Derecho Policial y Normativa General"),
-    MateriaItem(2, "Materia 2", "Procedimientos Operativos Policiales"),
-    MateriaItem(3, "Materia 3", "Criminalística y Manejo de Evidencia"),
-    MateriaItem(4, "Materia 4", "Derechos Humanos Aplicados a la Función Policial"),
-    MateriaItem(5, "Materia 5", "Primeros Auxilios y Gestión de Emergencias")
-)
 
 @Composable
 fun MateriasScreen(
@@ -72,7 +50,7 @@ fun MateriasScreen(
             }
         }
     } else {
-        DetalleMateriaScreen()
+        DetalleMateriaScreen(materia = materiaSeleccionada)
     }
 }
 
@@ -143,23 +121,33 @@ private fun MateriaCard(
 }
 
 @Composable
-private fun DetalleMateriaScreen() {
+private fun DetalleMateriaScreen(materia: MateriaItem) {
     val context = LocalContext.current
+    val carpetaMateria = remember(materia.id) {
+        File(context.filesDir, "materia_${materia.id}").apply { mkdirs() }
+    }
+
     var expandido by remember { mutableStateOf(true) }
+    var mostrarDescripcion by remember { mutableStateOf(false) }
+    var mostrarAnuncios by remember { mutableStateOf(false) }
+    var mostrarCuestionarios by remember { mutableStateOf(false) }
     var mostrarInputDocumento by remember { mutableStateOf(false) }
 
     var mensajeInput by remember { mutableStateOf("") }
     var archivoAdjunto by remember { mutableStateOf<String?>(null) }
-
     var refrescarArchivos by remember { mutableStateOf(0) }
 
-    val listaArchivosGuardados = remember(refrescarArchivos) {
-        context.filesDir.listFiles()
-            ?.filter { archivo ->
-                archivo.isFile &&
-                        !archivo.name.contains("profile", ignoreCase = true) &&
-                        !archivo.name.startsWith("foto_", ignoreCase = true)
-            }
+    var tituloAnuncio by remember { mutableStateOf("") }
+    var detalleAnuncio by remember { mutableStateOf("") }
+    var anuncios by remember(materia.id) { mutableStateOf(cargarAnunciosMateria(carpetaMateria)) }
+
+    var cuestionarios by remember(materia.id) { mutableStateOf(cargarCuestionariosMateria(carpetaMateria)) }
+    var creandoCuestionario by remember { mutableStateOf(false) }
+    var cuestionarioEnCurso by remember { mutableStateOf<CuestionarioItem?>(null) }
+
+    val listaArchivosGuardados = remember(refrescarArchivos, materia.id) {
+        carpetaMateria.listFiles()
+            ?.filter { it.isFile && !it.name.endsWith(".json") }
             ?: emptyList()
     }
 
@@ -170,8 +158,7 @@ private fun DetalleMateriaScreen() {
             try {
                 val nombreArchivo = selectedUri.lastPathSegment?.substringAfterLast("/")
                     ?: "documento_${System.currentTimeMillis()}.pdf"
-
-                val archivoDestino = File(context.filesDir, nombreArchivo)
+                val archivoDestino = File(carpetaMateria, nombreArchivo)
 
                 context.contentResolver.openInputStream(selectedUri)?.use { inputStream ->
                     archivoDestino.outputStream().use { outputStream ->
@@ -252,6 +239,7 @@ private fun DetalleMateriaScreen() {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         HorizontalDivider()
 
+                        // 1. DESCRIPCIÓN
                         ListItem(
                             headlineContent = {
                                 Text("Descripción de la Asignatura", fontWeight = FontWeight.Medium)
@@ -263,14 +251,111 @@ private fun DetalleMateriaScreen() {
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             },
-                            modifier = Modifier.clickable { }
+                            modifier = Modifier.clickable { mostrarDescripcion = !mostrarDescripcion }
                         )
+
+                        AnimatedVisibility(visible = mostrarDescripcion) {
+                            Text(
+                                text = materia.descripcion,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 12.dp)
+                            )
+                        }
 
                         HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
 
+                        // 2. ANUNCIOS DE LA MATERIA
                         ListItem(
                             headlineContent = {
-                                Text("Evaluación Docente", fontWeight = FontWeight.Medium)
+                                Text("Anuncios de la Materia (${anuncios.size})", fontWeight = FontWeight.Medium)
+                            },
+                            leadingContent = {
+                                Icon(
+                                    imageVector = Icons.Default.Campaign,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            },
+                            modifier = Modifier.clickable { mostrarAnuncios = !mostrarAnuncios }
+                        )
+
+                        AnimatedVisibility(visible = mostrarAnuncios) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = tituloAnuncio,
+                                    onValueChange = { tituloAnuncio = it },
+                                    label = { Text("Título del anuncio") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true
+                                )
+                                OutlinedTextField(
+                                    value = detalleAnuncio,
+                                    onValueChange = { detalleAnuncio = it },
+                                    label = { Text("Contenido del anuncio") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Button(
+                                    onClick = {
+                                        if (tituloAnuncio.isNotBlank() && detalleAnuncio.isNotBlank()) {
+                                            val nuevo = AnuncioMateriaItem(
+                                                id = System.currentTimeMillis(),
+                                                titulo = tituloAnuncio.trim(),
+                                                detalle = detalleAnuncio.trim()
+                                            )
+                                            anuncios = listOf(nuevo) + anuncios
+                                            guardarAnunciosMateria(carpetaMateria, anuncios)
+                                            tituloAnuncio = ""
+                                            detalleAnuncio = ""
+                                        }
+                                    },
+                                    modifier = Modifier.align(Alignment.End)
+                                ) {
+                                    Text("Publicar Anuncio")
+                                }
+
+                                anuncios.forEach { anuncio ->
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(anuncio.titulo, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                                Text(anuncio.detalle, fontSize = 13.sp)
+                                            }
+                                            IconButton(onClick = {
+                                                anuncios = anuncios.filterNot { it.id == anuncio.id }
+                                                guardarAnunciosMateria(carpetaMateria, anuncios)
+                                            }) {
+                                                Icon(
+                                                    Icons.Default.Delete,
+                                                    contentDescription = "Eliminar anuncio",
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
+
+                        // 3. CUESTIONARIOS Y EVALUACIONES
+                        ListItem(
+                            headlineContent = {
+                                Text("Cuestionarios y Evaluaciones (${cuestionarios.size})", fontWeight = FontWeight.Medium)
                             },
                             leadingContent = {
                                 Icon(
@@ -279,11 +364,85 @@ private fun DetalleMateriaScreen() {
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             },
-                            modifier = Modifier.clickable { }
+                            modifier = Modifier.clickable { mostrarCuestionarios = !mostrarCuestionarios }
                         )
+
+                        AnimatedVisibility(visible = mostrarCuestionarios) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { creandoCuestionario = !creandoCuestionario },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(if (creandoCuestionario) "Cancelar creación" else "Subir nuevo cuestionario")
+                                }
+
+                                if (creandoCuestionario) {
+                                    CrearCuestionarioForm(
+                                        onGuardar = { nuevoCuestionario ->
+                                            cuestionarios = cuestionarios + nuevoCuestionario
+                                            guardarCuestionariosMateria(carpetaMateria, cuestionarios)
+                                            creandoCuestionario = false
+                                        }
+                                    )
+                                }
+
+                                cuestionarios.forEach { quiz ->
+                                    Card(
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(quiz.titulo, fontWeight = FontWeight.Bold)
+                                                Text(
+                                                    text = "${quiz.preguntas.size} preguntas • Total: ${quiz.puntajeMaximo} pts",
+                                                    fontSize = 12.sp
+                                                )
+                                                if (quiz.ultimoPuntaje != null) {
+                                                    Text(
+                                                        text = "Puntaje obtenido: ${quiz.ultimoPuntaje} / ${quiz.puntajeMaximo} pts",
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                            }
+                                            Button(onClick = { cuestionarioEnCurso = quiz }) {
+                                                Text(if (quiz.ultimoPuntaje == null) "Responder" else "Reintentar")
+                                            }
+                                            IconButton(onClick = {
+                                                cuestionarios = cuestionarios.filterNot { it.id == quiz.id }
+                                                guardarCuestionariosMateria(carpetaMateria, cuestionarios)
+                                            }) {
+                                                Icon(
+                                                    Icons.Default.Delete,
+                                                    contentDescription = "Eliminar cuestionario",
+                                                    tint = MaterialTheme.colorScheme.error
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
 
+                        // 4. AGREGAR DOCUMENTO
                         ListItem(
                             headlineContent = {
                                 Text(
@@ -340,7 +499,7 @@ private fun DetalleMateriaScreen() {
                                             IconButton(onClick = {
                                                 if (archivoAdjunto == null && mensajeInput.isNotBlank()) {
                                                     val nombreTxt = "Mensaje_${System.currentTimeMillis()}.txt"
-                                                    val archivoTxt = File(context.filesDir, nombreTxt)
+                                                    val archivoTxt = File(carpetaMateria, nombreTxt)
                                                     archivoTxt.writeText(mensajeInput)
                                                 }
 
@@ -429,7 +588,6 @@ private fun DetalleMateriaScreen() {
                                     )
                                 }
                             },
-                            // AL HACER CLICK EN EL ELEMENTO SE ABRE EL ARCHIVO
                             modifier = Modifier.clickable {
                                 abrirDocumento(context, archivo)
                             }
@@ -439,9 +597,21 @@ private fun DetalleMateriaScreen() {
             }
         }
     }
+
+    cuestionarioEnCurso?.let { quiz ->
+        ResolverCuestionarioDialog(
+            cuestionario = quiz,
+            onDismiss = { cuestionarioEnCurso = null },
+            onFinalizar = { puntajeObtenido ->
+                cuestionarios = cuestionarios.map {
+                    if (it.id == quiz.id) it.copy(ultimoPuntaje = puntajeObtenido) else it
+                }
+                guardarCuestionariosMateria(carpetaMateria, cuestionarios)
+            }
+        )
+    }
 }
 
-// FUNCIÓN PARA ABRIR EL ARCHIVO CON APLICACIONES EXTERNAS
 private fun abrirDocumento(context: Context, file: File) {
     try {
         if (!file.exists()) {
