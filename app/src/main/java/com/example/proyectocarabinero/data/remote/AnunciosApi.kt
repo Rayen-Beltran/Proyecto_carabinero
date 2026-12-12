@@ -39,7 +39,7 @@ interface AnunciosApi {
 object Net {
 
     val anuncios: AnunciosApi = Retrofit.Builder()
-        .baseUrl("http://127.0.0.1:8082/")
+        .baseUrl("https://proyecto-carabinero.onrender.com/")
         .addConverterFactory(GsonConverterFactory.create())
         .build()
         .create(AnunciosApi::class.java)
