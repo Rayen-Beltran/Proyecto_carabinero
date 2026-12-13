@@ -2,6 +2,7 @@ package app.usuarios_service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,9 +44,26 @@ public class CuestionarioService {
                 request.titulo().trim()
         );
 
+        insertarPreguntas(
+                cuestionarioId,
+                request.preguntas()
+        );
+
+        return cuestionarioId;
+    }
+
+    // ==========================
+    // INSERTAR PREGUNTAS
+    // ==========================
+
+    private void insertarPreguntas(
+            Long cuestionarioId,
+            List<CuestionarioController.PreguntaRequest> preguntas
+    ) {
+
         int ordenPregunta = 0;
 
-        for (var pregunta : request.preguntas()) {
+        for (var pregunta : preguntas) {
 
             Long preguntaId = jdbc.queryForObject(
                     """
@@ -77,8 +95,6 @@ public class CuestionarioService {
                 );
             }
         }
-
-        return cuestionarioId;
     }
 
     // ==========================
@@ -120,10 +136,16 @@ public class CuestionarioService {
     // SIN MOSTRAR RESPUESTAS CORRECTAS
     // ==========================
 
-    @Transactional(readOnly = true)
+    @Transactional(
+            readOnly = true,
+            isolation = Isolation.REPEATABLE_READ
+    )
     public DetalleCuestionario obtener(Long id) {
 
-        String titulo = obtenerTitulo(id);
+        String titulo = obtenerDatosActivo(
+                id,
+                false
+        ).titulo();
 
         List<PreguntaInterna> preguntas =
                 obtenerPreguntas(id);
@@ -133,16 +155,8 @@ public class CuestionarioService {
 
         for (PreguntaInterna pregunta : preguntas) {
 
-            List<String> opciones = jdbc.query(
-                    """
-                    SELECT texto
-                    FROM public.alternativas
-                    WHERE pregunta_id = ?
-                    ORDER BY orden
-                    """,
-                    (rs, row) -> rs.getString("texto"),
-                    pregunta.id()
-            );
+            List<String> opciones =
+                    obtenerAlternativas(pregunta.id());
 
             visibles.add(
                     new PreguntaVisible(
@@ -167,6 +181,145 @@ public class CuestionarioService {
     }
 
     // ==========================
+    // OBTENER PARA EDITAR
+    // SOLO PROFESOR PROPIETARIO
+    // ==========================
+
+    @Transactional(
+            readOnly = true,
+            isolation = Isolation.REPEATABLE_READ
+    )
+    public CuestionarioController.CrearRequest obtenerParaEditar(
+            Long id,
+            Long profesorId
+    ) {
+
+        DatosCuestionario datos = verificarPropietario(
+                id,
+                profesorId,
+                false
+        );
+
+        verificarSinIntentos(id);
+
+        List<CuestionarioController.PreguntaRequest> preguntas =
+                new ArrayList<>();
+
+        for (PreguntaInterna pregunta : obtenerPreguntas(id)) {
+
+            List<String> opciones =
+                    obtenerAlternativas(pregunta.id());
+
+            preguntas.add(
+                    new CuestionarioController.PreguntaRequest(
+                            pregunta.enunciado(),
+                            opciones,
+                            pregunta.correctaIndex(),
+                            pregunta.puntos()
+                    )
+            );
+        }
+
+        return new CuestionarioController.CrearRequest(
+                datos.materiaId(),
+                datos.titulo(),
+                preguntas
+        );
+    }
+
+    // ==========================
+    // EDITAR CUESTIONARIO
+    // ==========================
+
+    @Transactional
+    public void editar(
+            Long id,
+            Long profesorId,
+            CuestionarioController.CrearRequest request
+    ) {
+
+        DatosCuestionario datos = verificarPropietario(
+                id,
+                profesorId,
+                true
+        );
+
+        verificarSinIntentos(id);
+
+        if (datos.materiaId() != request.materiaId()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "No puedes cambiar la materia del cuestionario"
+            );
+        }
+
+        jdbc.update(
+                """
+                UPDATE public.cuestionarios
+                SET titulo = ?
+                WHERE id = ?
+                """,
+                request.titulo().trim(),
+                id
+        );
+
+        jdbc.update(
+                """
+                DELETE FROM public.alternativas
+                WHERE pregunta_id IN (
+                    SELECT id
+                    FROM public.preguntas
+                    WHERE cuestionario_id = ?
+                )
+                """,
+                id
+        );
+
+        jdbc.update(
+                """
+                DELETE FROM public.preguntas
+                WHERE cuestionario_id = ?
+                """,
+                id
+        );
+
+        insertarPreguntas(
+                id,
+                request.preguntas()
+        );
+    }
+
+    // ==========================
+    // ELIMINAR CUESTIONARIO
+    // ELIMINACION LOGICA
+    // ==========================
+
+    @Transactional
+    public void eliminar(
+            Long id,
+            Long profesorId
+    ) {
+
+        verificarPropietario(
+                id,
+                profesorId,
+                true
+        );
+
+        verificarSinIntentos(id);
+
+        jdbc.update(
+                """
+                UPDATE public.cuestionarios
+                SET activo = FALSE
+                WHERE id = ?
+                """,
+                id
+        );
+    }
+
+    // ==========================
     // RESOLVER CUESTIONARIO
     // ==========================
 
@@ -177,7 +330,10 @@ public class CuestionarioService {
             CuestionarioController.ResolverRequest request
     ) {
 
-        obtenerTitulo(cuestionarioId);
+        obtenerDatosActivo(
+                cuestionarioId,
+                true
+        );
 
         List<PreguntaInterna> preguntas =
                 obtenerPreguntas(cuestionarioId);
@@ -199,8 +355,10 @@ public class CuestionarioService {
             }
         }
 
-        if (preguntas.isEmpty() ||
-                respuestas.size() != preguntas.size()) {
+        if (
+                preguntas.isEmpty() ||
+                        respuestas.size() != preguntas.size()
+        ) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -216,7 +374,11 @@ public class CuestionarioService {
             Integer alternativa =
                     respuestas.get(pregunta.id());
 
-            if (alternativa == null) {
+            if (
+                    alternativa == null ||
+                            alternativa < 0 ||
+                            alternativa > 2
+            ) {
 
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
@@ -334,27 +496,95 @@ public class CuestionarioService {
     }
 
     // ==========================
-    // MÉTODOS INTERNOS
+    // VALIDAR PROPIETARIO
     // ==========================
 
-    private String obtenerTitulo(Long id) {
+    private DatosCuestionario verificarPropietario(
+            Long id,
+            Long profesorId,
+            boolean bloquear
+    ) {
+
+        DatosCuestionario datos =
+                obtenerDatosActivo(id, bloquear);
+
+        if (!datos.profesorId().equals(profesorId)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo puedes gestionar tus propios cuestionarios"
+            );
+        }
+
+        return datos;
+    }
+
+    // ==========================
+    // OBTENER DATOS DEL CUESTIONARIO
+    // ==========================
+
+    private DatosCuestionario obtenerDatosActivo(
+            Long id,
+            boolean bloquear
+    ) {
+
+        String sql = """
+                SELECT profesor_id, materia_id, titulo
+                FROM public.cuestionarios
+                WHERE id = ?
+                    AND activo = TRUE
+                """;
+
+        if (bloquear) {
+
+            sql += " FOR UPDATE";
+        }
 
         return jdbc.query(
-                        """
-                        SELECT titulo
-                        FROM public.cuestionarios
-                        WHERE id = ? AND activo = TRUE
-                        """,
-                        (rs, row) -> rs.getString("titulo"),
-                        id
-                ).stream().findFirst()
-                .orElseThrow(() ->
-                        new ResponseStatusException(
-                                HttpStatus.NOT_FOUND,
-                                "Cuestionario no encontrado"
-                        )
-                );
+                sql,
+                (rs, row) -> new DatosCuestionario(
+                        rs.getLong("profesor_id"),
+                        rs.getInt("materia_id"),
+                        rs.getString("titulo")
+                ),
+                id
+        ).stream().findFirst().orElseThrow(() ->
+
+                new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Cuestionario no encontrado"
+                )
+        );
     }
+
+    // ==========================
+    // PROTEGER EVALUACIONES REALIZADAS
+    // ==========================
+
+    private void verificarSinIntentos(Long id) {
+
+        Long cantidad = jdbc.queryForObject(
+                """
+                SELECT COUNT(*)
+                FROM public.intentos_cuestionario
+                WHERE cuestionario_id = ?
+                """,
+                Long.class,
+                id
+        );
+
+        if (cantidad != null && cantidad > 0) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "El cuestionario ya tiene respuestas de alumnos"
+            );
+        }
+    }
+
+    // ==========================
+    // OBTENER PREGUNTAS
+    // ==========================
 
     private List<PreguntaInterna> obtenerPreguntas(
             Long cuestionarioId
@@ -375,6 +605,26 @@ public class CuestionarioService {
                         rs.getInt("correcta_index")
                 ),
                 cuestionarioId
+        );
+    }
+
+    // ==========================
+    // OBTENER ALTERNATIVAS
+    // ==========================
+
+    private List<String> obtenerAlternativas(
+            Long preguntaId
+    ) {
+
+        return jdbc.query(
+                """
+                SELECT texto
+                FROM public.alternativas
+                WHERE pregunta_id = ?
+                ORDER BY orden
+                """,
+                (rs, row) -> rs.getString("texto"),
+                preguntaId
         );
     }
 
@@ -411,10 +661,20 @@ public class CuestionarioService {
             int puntajeMaximo
     ) {}
 
+    // ==========================
+    // MODELOS INTERNOS
+    // ==========================
+
     private record PreguntaInterna(
             Long id,
             String enunciado,
             int puntos,
             int correctaIndex
+    ) {}
+
+    private record DatosCuestionario(
+            Long profesorId,
+            int materiaId,
+            String titulo
     ) {}
 }

@@ -50,6 +50,7 @@ public class CuestionarioController {
 
     // ==========================
     // LISTAR POR MATERIA
+    // TODOS LOS ROLES
     // ==========================
 
     @GetMapping
@@ -65,11 +66,12 @@ public class CuestionarioController {
 
     // ==========================
     // CONSULTAR CUESTIONARIO
+    // ALUMNOS Y PROFESORES
     // ==========================
 
     @GetMapping("/{id}")
     @PreAuthorize(
-            "hasAnyRole('ALUMNO','PROFESOR','ADMINISTRADOR')"
+            "hasAnyRole('ALUMNO','PROFESOR')"
     )
     public CuestionarioService.DetalleCuestionario obtener(
             @PathVariable Long id
@@ -79,7 +81,78 @@ public class CuestionarioController {
     }
 
     // ==========================
+    // OBTENER PARA EDITAR
+    // SOLO PROFESOR PROPIETARIO
+    // ==========================
+
+    @GetMapping("/{id}/editar")
+    @PreAuthorize("hasRole('PROFESOR')")
+    public CrearRequest obtenerParaEditar(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        Long profesorId = Long.valueOf(
+                jwt.getSubject()
+        );
+
+        return service.obtenerParaEditar(
+                id,
+                profesorId
+        );
+    }
+
+    // ==========================
+    // EDITAR CUESTIONARIO
+    // SOLO PROFESOR PROPIETARIO
+    // ==========================
+
+    @PutMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('PROFESOR')")
+    public void editar(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody CrearRequest request
+    ) {
+
+        Long profesorId = Long.valueOf(
+                jwt.getSubject()
+        );
+
+        service.editar(
+                id,
+                profesorId,
+                request
+        );
+    }
+
+    // ==========================
+    // ELIMINAR CUESTIONARIO
+    // SOLO PROFESOR PROPIETARIO
+    // ==========================
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('PROFESOR')")
+    public void eliminar(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+
+        Long profesorId = Long.valueOf(
+                jwt.getSubject()
+        );
+
+        service.eliminar(
+                id,
+                profesorId
+        );
+    }
+
+    // ==========================
     // RESOLVER CUESTIONARIO
+    // SOLO ALUMNOS
     // ==========================
 
     @PostMapping("/{id}/intentos")
@@ -103,10 +176,11 @@ public class CuestionarioController {
 
     // ==========================
     // RESULTADOS PROPIOS
+    // SOLO ALUMNOS
     // ==========================
 
     @GetMapping("/mis-resultados")
-    @PreAuthorize("hasAnyRole('ALUMNO','ADMINISTRADOR')")
+    @PreAuthorize("hasRole('ALUMNO')")
     public List<Map<String, Object>> misResultados(
             @AuthenticationPrincipal Jwt jwt
     ) {
@@ -118,6 +192,7 @@ public class CuestionarioController {
 
     // ==========================
     // RESULTADOS DE ALUMNOS
+    // PROFESORES Y ADMINISTRADOR
     // ==========================
 
     @GetMapping("/{id}/resultados")
@@ -132,7 +207,7 @@ public class CuestionarioController {
     }
 
     // ==========================
-    // DTO CREAR CUESTIONARIO
+    // DTO CREAR Y EDITAR
     // ==========================
 
     public record CrearRequest(
@@ -179,7 +254,7 @@ public class CuestionarioController {
     ) {}
 
     // ==========================
-    // DTO RESOLVER
+    // DTO RESOLVER CUESTIONARIO
     // ==========================
 
     public record ResolverRequest(
@@ -189,6 +264,10 @@ public class CuestionarioController {
             List<@NotNull @Valid RespuestaRequest> respuestas
 
     ) {}
+
+    // ==========================
+    // DTO RESPUESTA DEL ALUMNO
+    // ==========================
 
     public record RespuestaRequest(
 
