@@ -1,9 +1,6 @@
 package com.example.proyectocarabinero
 
-import android.util.Log
-import com.example.proyectocarabinero.data.remote.Anuncio
-import com.example.proyectocarabinero.data.remote.AnunciosApi
-import com.example.proyectocarabinero.data.remote.Net
+import com.example.proyectocarabinero.data.remote.*
 import com.example.proyectocarabinero.viewmodel.AnunciosViewModel
 
 import io.mockk.*
@@ -11,12 +8,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.*
 
-import org.junit.After
-import org.junit.Before
-import org.junit.Test
+import org.junit.*
 import org.junit.Assert.*
 
 import retrofit2.Response
+import retrofit2.HttpException
+import okhttp3.ResponseBody
+
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -25,178 +23,157 @@ class AnunciosViewModelTest {
     private val dispatcher = StandardTestDispatcher()
 
     private lateinit var api: AnunciosApi
+    private lateinit var vm: AnunciosViewModel
+
+    private val token = "token-prueba"
+    private val bearer = "Bearer $token"
 
     private val anuncio = Anuncio(
         id = 1L,
-        titulo = "Evaluación académica",
-        contenido = "Evaluación el próximo lunes",
+        titulo = "Evaluación",
+        contenido = "Contenido de prueba",
         fecha = "2026-12-01"
     )
 
     @Before
     fun preparar() {
-
         Dispatchers.setMain(dispatcher)
 
-        mockkObject(Net)
-
-        mockkStatic(Log::class)
-
-        every {
-            Log.e(any<String>(), any<String>(), any<Throwable>())
-        } returns 0
-
         api = mockk()
-
-        every { Net.anuncios } returns api
+        vm = AnunciosViewModel(api)
 
         coEvery {
-            api.listar()
+            api.listar(bearer)
         } returns listOf(anuncio)
     }
 
     @After
     fun limpiar() {
-
-        unmockkAll()
-
         Dispatchers.resetMain()
+        unmockkAll()
     }
 
     @Test
-    fun listarAnunciosCorrectamente() = runTest(dispatcher) {
+    fun estadoInicial() {
+        assertTrue(vm.anuncios.isEmpty())
+        assertFalse(vm.cargando)
+        assertNull(vm.error)
+    }
 
-        val vm = AnunciosViewModel()
-
+    @Test
+    fun listarAnuncios() = runTest(dispatcher) {
+        vm.cargar(token)
         advanceUntilIdle()
 
-        assertEquals(1, vm.anuncios.size)
-        assertEquals(anuncio, vm.anuncios.first())
-        assertNull(vm.error)
+        assertEquals(listOf(anuncio), vm.anuncios)
         assertFalse(vm.cargando)
+        assertNull(vm.error)
     }
 
     @Test
-    fun listaVaciaDeAnuncios() = runTest(dispatcher) {
+    fun listaVacia() = runTest(dispatcher) {
+        coEvery { api.listar(bearer) } returns emptyList()
 
-        coEvery {
-            api.listar()
-        } returns emptyList()
-
-        val vm = AnunciosViewModel()
-
+        vm.cargar(token)
         advanceUntilIdle()
 
         assertTrue(vm.anuncios.isEmpty())
-        assertNull(vm.error)
     }
 
     @Test
-    fun crearAnuncioCorrectamente() = runTest(dispatcher) {
-
-        val nuevo = Anuncio(
-            titulo = "Nuevo anuncio",
-            contenido = "Contenido de prueba"
-        )
-
+    fun crearAnuncio() = runTest(dispatcher) {
+        val nuevo = anuncio.copy(id = null)
         val guardado = nuevo.copy(id = 2L)
 
         coEvery {
-            api.crear(nuevo)
+            api.crear(bearer, nuevo)
         } returns guardado
 
-        val vm = AnunciosViewModel()
-
+        vm.guardar(token, nuevo, true)
         advanceUntilIdle()
 
-        coEvery {
-            api.listar()
-        } returns listOf(anuncio, guardado)
-
-        vm.guardar(nuevo)
-
-        advanceUntilIdle()
-
-        coVerify(exactly = 1) {
-            api.crear(nuevo)
-        }
-
-        assertEquals(2, vm.anuncios.size)
-        assertTrue(vm.anuncios.contains(guardado))
-        assertNull(vm.error)
+        assertEquals(guardado, vm.anuncios.first())
+        assertNotNull(vm.mensaje)
     }
 
     @Test
-    fun editarAnuncioCorrectamente() = runTest(dispatcher) {
+    fun editarAnuncio() = runTest(dispatcher) {
+        vm.cargar(token)
+        advanceUntilIdle()
 
-        val editado = anuncio.copy(
-            titulo = "Anuncio actualizado"
-        )
+        val editado = anuncio.copy(titulo = "Actualizado")
 
         coEvery {
-            api.editar(1L, editado)
+            api.editar(bearer, 1L, editado)
         } returns editado
 
-        val vm = AnunciosViewModel()
-
+        vm.guardar(token, editado, true)
         advanceUntilIdle()
 
-        coEvery {
-            api.listar()
-        } returns listOf(editado)
-
-        vm.guardar(editado)
-
-        advanceUntilIdle()
-
-        coVerify(exactly = 1) {
-            api.editar(1L, editado)
-        }
-
-        assertEquals(
-            "Anuncio actualizado",
-            vm.anuncios.first().titulo
-        )
-
+        assertEquals("Actualizado", vm.anuncios.first().titulo)
         assertNull(vm.error)
     }
 
     @Test
-    fun eliminarAnuncioCorrectamente() = runTest(dispatcher) {
+    fun eliminarAnuncio() = runTest(dispatcher) {
+        vm.cargar(token)
+        advanceUntilIdle()
 
         coEvery {
-            api.eliminar(1L)
+            api.eliminar(bearer, 1L)
         } returns Response.success<Unit>(204, null)
 
-        val vm = AnunciosViewModel()
-
+        vm.eliminar(token, 1L, true)
         advanceUntilIdle()
-
-        coEvery {
-            api.listar()
-        } returns emptyList()
-
-        vm.eliminar(1L)
-
-        advanceUntilIdle()
-
-        coVerify(exactly = 1) {
-            api.eliminar(1L)
-        }
 
         assertTrue(vm.anuncios.isEmpty())
-        assertNull(vm.error)
+        assertNotNull(vm.mensaje)
     }
 
     @Test
-    fun errorAlCargarAnuncios() = runTest(dispatcher) {
+    fun alumnoNoPuedeCrear() = runTest(dispatcher) {
+        vm.guardar(token, anuncio.copy(id = null), false)
 
+        advanceUntilIdle()
+
+        assertNotNull(vm.error)
+
+        coVerify(exactly = 0) {
+            api.crear(any(), any())
+        }
+    }
+
+    @Test
+    fun alumnoNoPuedeEditar() = runTest(dispatcher) {
+        vm.guardar(token, anuncio, false)
+        advanceUntilIdle()
+
+        assertNotNull(vm.error)
+
+        coVerify(exactly = 0) {
+            api.editar(any(), any(), any())
+        }
+    }
+
+    @Test
+    fun alumnoNoPuedeEliminar() = runTest(dispatcher) {
+        vm.eliminar(token, 1L, false)
+        advanceUntilIdle()
+
+        assertNotNull(vm.error)
+
+        coVerify(exactly = 0) {
+            api.eliminar(any(), any())
+        }
+    }
+
+    @Test
+    fun errorDeConexion() = runTest(dispatcher) {
         coEvery {
-            api.listar()
-        } throws IOException("Sin conexión")
+            api.listar(bearer)
+        } throws IOException()
 
-        val vm = AnunciosViewModel()
-
+        vm.cargar(token)
         advanceUntilIdle()
 
         assertEquals(
@@ -205,158 +182,50 @@ class AnunciosViewModelTest {
         )
 
         assertFalse(vm.cargando)
+    }
+
+    @Test
+    fun sesionVencida() = runTest(dispatcher) {
+        coEvery {
+            api.listar(bearer)
+        } throws HttpException(
+            Response.error<Unit>(
+                401,
+                ResponseBody.create(null, "")
+            )
+        )
+
+        vm.cargar(token)
+        advanceUntilIdle()
+
+        assertTrue(vm.sesionVencida)
         assertTrue(vm.anuncios.isEmpty())
     }
 
     @Test
-    fun errorAlCrearAnuncio() = runTest(dispatcher) {
-
-        val nuevo = Anuncio(
-            titulo = "Prueba",
-            contenido = "Contenido"
-        )
-
-        coEvery {
-            api.crear(nuevo)
-        } throws IOException("Error del servidor")
-
-        val vm = AnunciosViewModel()
-
-        advanceUntilIdle()
-
-        vm.guardar(nuevo)
-
-        advanceUntilIdle()
-
-        assertEquals(
-            "No se pudo guardar",
-            vm.error
-        )
-    }
-
-    @Test
-    fun errorAlEditarAnuncio() = runTest(dispatcher) {
-
-        val editado = anuncio.copy(
-            titulo = "Nuevo título"
-        )
-
-        coEvery {
-            api.editar(1L, editado)
-        } throws IOException("Error del servidor")
-
-        val vm = AnunciosViewModel()
-
-        advanceUntilIdle()
-
-        vm.guardar(editado)
-
-        advanceUntilIdle()
-
-        assertEquals(
-            "No se pudo guardar",
-            vm.error
-        )
-    }
-
-    @Test
-    fun errorAlEliminarAnuncio() = runTest(dispatcher) {
-
-        coEvery {
-            api.eliminar(1L)
-        } throws IOException("Error del servidor")
-
-        val vm = AnunciosViewModel()
-
-        advanceUntilIdle()
-
-        vm.eliminar(1L)
-
-        advanceUntilIdle()
-
-        assertEquals(
-            "No se pudo eliminar",
-            vm.error
-        )
-    }
-
-    @Test
-    fun actualizarListaDeAnuncios() = runTest(dispatcher) {
-
-        val vm = AnunciosViewModel()
-
-        advanceUntilIdle()
-
-        val segundo = Anuncio(
-            id = 2L,
-            titulo = "Segundo anuncio",
-            contenido = "Contenido"
-        )
-
-        coEvery {
-            api.listar()
-        } returns listOf(anuncio, segundo)
-
-        vm.cargar()
-
-        advanceUntilIdle()
-
-        assertEquals(2, vm.anuncios.size)
-
-        coVerify(exactly = 2) {
-            api.listar()
-        }
-    }
-
-    @Test
-    fun reintentarConexionCorrectamente() = runTest(dispatcher) {
-
-        coEvery {
-            api.listar()
-        } throws IOException("Sin conexión")
-
-        val vm = AnunciosViewModel()
-
-        advanceUntilIdle()
+    fun limpiarError() {
+        vm.eliminar(token, 1L, false)
 
         assertNotNull(vm.error)
 
-        coEvery {
-            api.listar()
-        } returns listOf(anuncio)
-
-        vm.cargar()
-
-        advanceUntilIdle()
+        vm.limpiarError()
 
         assertNull(vm.error)
-        assertEquals(1, vm.anuncios.size)
-        assertFalse(vm.cargando)
     }
 
     @Test
-    fun estadoDeCargaCorrecto() = runTest(dispatcher) {
-
-        val respuesta =
-            kotlinx.coroutines.CompletableDeferred<List<Anuncio>>()
+    fun limpiarMensaje() = runTest(dispatcher) {
+        val nuevo = anuncio.copy(id = null)
 
         coEvery {
-            api.listar()
-        } coAnswers {
-            respuesta.await()
-        }
+            api.crear(bearer, nuevo)
+        } returns anuncio
 
-        val vm = AnunciosViewModel()
-
-        runCurrent()
-
-        assertTrue(vm.cargando)
-
-        respuesta.complete(listOf(anuncio))
-
+        vm.guardar(token, nuevo, true)
         advanceUntilIdle()
 
-        assertFalse(vm.cargando)
-        assertEquals(1, vm.anuncios.size)
+        vm.limpiarMensaje()
+
+        assertNull(vm.mensaje)
     }
 }

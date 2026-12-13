@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    id("jacoco")
 }
 
 android {
@@ -93,4 +94,13 @@ dependencies {
     // Herramientas de depuración
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+
+    extensions.configure<org.gradle.testing.jacoco.plugins.JacocoTaskExtension> {
+
+        isIncludeNoLocationClasses = true
+
+        excludes = listOf("jdk.internal.*")
+    }
 }
