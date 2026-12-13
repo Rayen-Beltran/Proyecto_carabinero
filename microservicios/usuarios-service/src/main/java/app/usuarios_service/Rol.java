@@ -22,19 +22,6 @@ public enum Rol {
             Permiso.MODIFICAR_PERFIL
     )),
 
-    COORDINADOR(Set.of(
-            Permiso.VER_ANUNCIOS,
-            Permiso.GESTIONAR_ANUNCIOS,
-            Permiso.GESTIONAR_CUESTIONARIOS,
-            Permiso.VER_RESULTADOS_PROPIOS,
-            Permiso.VER_RESULTADOS_ALUMNOS,
-            Permiso.GESTIONAR_MATERIAS,
-            Permiso.GESTIONAR_PROFESORES,
-            Permiso.VER_ALUMNOS,
-            Permiso.VER_PROFESORES,
-            Permiso.MODIFICAR_PERFIL
-    )),
-
     ADMINISTRADOR(Set.of(Permiso.values()));
 
     private final Set<Permiso> permisos;

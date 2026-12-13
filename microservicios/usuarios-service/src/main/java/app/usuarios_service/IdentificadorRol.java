@@ -28,11 +28,6 @@ public final class IdentificadorRol {
             return Rol.ADMINISTRADOR;
         }
 
-        // COORDINADOR EXCLUSIVO
-        if (correo.equals("mati@coordinador.cl")) {
-            return Rol.COORDINADOR;
-        }
-
         // ALUMNOS
         if (correo.endsWith("@alumno.cl")) {
             return Rol.ALUMNO;
@@ -43,7 +38,6 @@ public final class IdentificadorRol {
             return Rol.PROFESOR;
         }
 
-        // CORREOS NO AUTORIZADOS
         throw new IllegalArgumentException(
                 "El correo ingresado no está autorizado"
         );

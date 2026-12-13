@@ -7,6 +7,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.core.env.Environment;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+
 @Component
 @ConditionalOnProperty(
         name = "app.seed.enabled",
@@ -32,7 +34,9 @@ public class DataInitializer implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
 
+        // =========================
         // ALUMNOS
+        // =========================
 
         crearUsuario(
                 "Alonso", "Fuentes",
@@ -64,7 +68,9 @@ public class DataInitializer implements CommandLineRunner {
                 Rol.ALUMNO, "ALUMNO_5_PASSWORD"
         );
 
+        // =========================
         // PROFESORES
+        // =========================
 
         crearUsuario(
                 "Rodrigo", "Salinas",
@@ -96,20 +102,14 @@ public class DataInitializer implements CommandLineRunner {
                 Rol.PROFESOR, "PROFESOR_5_PASSWORD"
         );
 
+        // =========================
         // ADMINISTRADOR
+        // =========================
 
         crearUsuario(
                 "Rayen", "",
                 "rayen@admim.cl",
                 Rol.ADMINISTRADOR, "ADMIN_PASSWORD"
-        );
-
-        // COORDINADOR
-
-        crearUsuario(
-                "Mati", "",
-                "mati@coordinador.cl",
-                Rol.COORDINADOR, "COORDINADOR_PASSWORD"
         );
     }
 
@@ -128,10 +128,12 @@ public class DataInitializer implements CommandLineRunner {
         String password =
                 environment.getRequiredProperty(variablePassword);
 
-        if (password.length() < 8 ||
-                password.getBytes(
-                        java.nio.charset.StandardCharsets.UTF_8
-                ).length > 72) {
+        int longitudMinima =
+                rol == Rol.ADMINISTRADOR ? 12 : 8;
+
+        if (password.length() < longitudMinima ||
+                password.getBytes(StandardCharsets.UTF_8).length > 72) {
+
             throw new IllegalArgumentException(
                     "Contraseña inicial inválida: "
                             + variablePassword
@@ -153,8 +155,6 @@ public class DataInitializer implements CommandLineRunner {
 
         repository.save(usuario);
 
-        System.out.println(
-                "Usuario creado: " + correo
-        );
+        System.out.println("Usuario creado: " + correo);
     }
 }
