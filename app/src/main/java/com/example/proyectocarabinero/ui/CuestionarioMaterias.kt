@@ -1,121 +1,364 @@
 package com.example.proyectocarabinero.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+
+// ==========================
+// VALIDACIONES
+// ==========================
+
+fun validarTituloCuestionario(titulo: String): String? {
+
+    return when {
+
+        titulo.trim().length < 3 ->
+            "El título debe tener al menos 3 caracteres"
+
+        titulo.trim().length > 100 ->
+            "El título no puede superar 100 caracteres"
+
+        else -> null
+    }
+}
+
+fun validarPreguntaCuestionario(
+    enunciado: String,
+    opciones: List<String>,
+    puntos: Int?,
+    correctaIndex: Int
+): String? {
+
+    return when {
+
+        enunciado.isBlank() ->
+            "Ingresa el enunciado de la pregunta"
+
+        enunciado.trim().length > 500 ->
+            "La pregunta no puede superar 500 caracteres"
+
+        opciones.size != 3 ->
+            "Debes ingresar tres alternativas"
+
+        opciones.any { it.isBlank() } ->
+            "Completa todas las alternativas"
+
+        opciones.any { it.trim().length > 300 } ->
+            "Las alternativas no pueden superar 300 caracteres"
+
+        opciones.map { it.trim().lowercase() }.distinct().size != 3 ->
+            "Las alternativas deben ser diferentes"
+
+        correctaIndex !in opciones.indices ->
+            "Selecciona una respuesta correcta"
+
+        puntos == null || puntos !in 1..100 ->
+            "El puntaje debe estar entre 1 y 100"
+
+        else -> null
+    }
+}
+
+// ==========================
+// FORMULARIO CREAR Y EDITAR
+// ==========================
 
 @Composable
 fun CrearCuestionarioForm(
+    cuestionarioInicial: CuestionarioItem? = null,
+    habilitado: Boolean = true,
     onGuardar: (CuestionarioItem) -> Unit
 ) {
-    var titulo by remember { mutableStateOf("") }
-    var preguntasAgregadas by remember { mutableStateOf<List<PreguntaItem>>(emptyList()) }
-    var indiceEditando by remember { mutableStateOf<Int?>(null) }
 
-    var enunciado by remember { mutableStateOf("") }
-    var op1 by remember { mutableStateOf("") }
-    var op2 by remember { mutableStateOf("") }
-    var op3 by remember { mutableStateOf("") }
-    var correctaIdx by remember { mutableStateOf(0) }
-    var puntosTxt by remember { mutableStateOf("10") }
+    var titulo by remember(cuestionarioInicial) {
+
+        mutableStateOf(
+            cuestionarioInicial?.titulo ?: ""
+        )
+    }
+
+    var preguntasAgregadas by remember(cuestionarioInicial) {
+
+        mutableStateOf(
+            cuestionarioInicial?.preguntas ?: emptyList()
+        )
+    }
+
+    var indiceEditando by remember(cuestionarioInicial) {
+        mutableStateOf<Int?>(null)
+    }
+
+    var enunciado by remember(cuestionarioInicial) {
+        mutableStateOf("")
+    }
+
+    var op1 by remember(cuestionarioInicial) {
+        mutableStateOf("")
+    }
+
+    var op2 by remember(cuestionarioInicial) {
+        mutableStateOf("")
+    }
+
+    var op3 by remember(cuestionarioInicial) {
+        mutableStateOf("")
+    }
+
+    var correctaIdx by remember(cuestionarioInicial) {
+        mutableStateOf(0)
+    }
+
+    var puntosTxt by remember(cuestionarioInicial) {
+        mutableStateOf("10")
+    }
+
+    var errorPregunta by remember(cuestionarioInicial) {
+        mutableStateOf<String?>(null)
+    }
+
+    var errorFormulario by remember(cuestionarioInicial) {
+        mutableStateOf<String?>(null)
+    }
+
+    val esEdicion = cuestionarioInicial != null
+
+    val puntajeTotal = preguntasAgregadas.sumOf {
+        it.puntos
+    }
 
     fun limpiarCamposPregunta() {
+
         enunciado = ""
         op1 = ""
         op2 = ""
         op3 = ""
         correctaIdx = 0
+        puntosTxt = "10"
         indiceEditando = null
+        errorPregunta = null
     }
 
     Card(
+
+        modifier = Modifier.fillMaxWidth(),
+
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-        ),
-        modifier = Modifier.fillMaxWidth()
+
+            containerColor =
+                MaterialTheme.colorScheme.primaryContainer.copy(
+                    alpha = 0.3f
+                )
+        )
+
     ) {
+
         Column(
+
             modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+
         ) {
-            Text("Nuevo Cuestionario", fontWeight = FontWeight.Bold)
+
+            Text(
+
+                text = if (esEdicion)
+                    "Editar cuestionario"
+                else
+                    "Nuevo cuestionario",
+
+                style = MaterialTheme.typography.titleMedium,
+
+                fontWeight = FontWeight.Bold
+            )
+
             OutlinedTextField(
+
                 value = titulo,
-                onValueChange = { titulo = it },
-                label = { Text("Título del cuestionario") },
+
+                onValueChange = {
+                    titulo = it
+                    errorFormulario = null
+                },
+
+                label = {
+                    Text("Título del cuestionario")
+                },
+
+                leadingIcon = {
+                    Icon(Icons.Default.Title, null)
+                },
+
+                enabled = habilitado,
+
+                isError = titulo.isNotEmpty() &&
+                        validarTituloCuestionario(titulo) != null,
+
+                supportingText = {
+
+                    Text(
+                        validarTituloCuestionario(titulo)
+                            ?.takeIf { titulo.isNotEmpty() }
+                            ?: "${titulo.length}/100"
+                    )
+                },
+
                 modifier = Modifier.fillMaxWidth(),
+
                 singleLine = true
             )
 
-            // LISTA DE PREGUNTAS YA AGREGADAS (PARA EDITAR O ELIMINAR)
+            // ==========================
+            // PREGUNTAS AGREGADAS
+            // ==========================
+
             if (preguntasAgregadas.isNotEmpty()) {
+
                 HorizontalDivider()
+
                 Text(
-                    text = "Preguntas agregadas (${preguntasAgregadas.size}):",
-                    fontSize = 13.sp,
+
+                    "Preguntas: ${preguntasAgregadas.size}/50",
+
                     fontWeight = FontWeight.SemiBold
                 )
-                preguntasAgregadas.forEachIndexed { idx, preg ->
+
+                Text(
+
+                    "Puntaje máximo: $puntajeTotal puntos",
+
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                preguntasAgregadas.forEachIndexed { index, pregunta ->
+
                     Card(
+
+                        modifier = Modifier.fillMaxWidth(),
+
                         colors = CardDefaults.cardColors(
-                            containerColor = if (indiceEditando == idx)
-                                MaterialTheme.colorScheme.primaryContainer
-                            else
-                                MaterialTheme.colorScheme.surface
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+
+                            containerColor =
+                                if (indiceEditando == index)
+                                    MaterialTheme.colorScheme.primaryContainer
+                                else
+                                    MaterialTheme.colorScheme.surface
+                        )
+
                     ) {
+
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+
+                            modifier = Modifier.padding(10.dp),
+
                             verticalAlignment = Alignment.CenterVertically
+
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
+
                                 Text(
-                                    text = "${idx + 1}. ${preg.enunciado}",
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp
+
+                                    "${index + 1}. ${pregunta.enunciado}",
+
+                                    fontWeight = FontWeight.Bold
                                 )
+
                                 Text(
-                                    text = "Correcta: ${preg.opciones[preg.correctaIndex]} • ${preg.puntos} pts",
-                                    fontSize = 11.sp,
+
+                                    "Correcta: ${
+                                        pregunta.opciones.getOrElse(
+                                            pregunta.correctaIndex
+                                        ) { "" }
+                                    }",
+
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+
+                                Text(
+
+                                    "${pregunta.puntos} puntos",
+
                                     color = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            IconButton(onClick = {
-                                indiceEditando = idx
-                                enunciado = preg.enunciado
-                                op1 = preg.opciones.getOrElse(0) { "" }
-                                op2 = preg.opciones.getOrElse(1) { "" }
-                                op3 = preg.opciones.getOrElse(2) { "" }
-                                correctaIdx = preg.correctaIndex
-                                puntosTxt = preg.puntos.toString()
-                            }) {
+
+                            IconButton(
+
+                                enabled = habilitado,
+
+                                onClick = {
+
+                                    indiceEditando = index
+
+                                    enunciado = pregunta.enunciado
+
+                                    op1 = pregunta.opciones.getOrElse(0) { "" }
+
+                                    op2 = pregunta.opciones.getOrElse(1) { "" }
+
+                                    op3 = pregunta.opciones.getOrElse(2) { "" }
+
+                                    correctaIdx = pregunta.correctaIndex
+
+                                    puntosTxt = pregunta.puntos.toString()
+
+                                    errorPregunta = null
+                                }
+
+                            ) {
+
                                 Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "Editar pregunta",
-                                    tint = MaterialTheme.colorScheme.primary
+                                    Icons.Default.Edit,
+                                    contentDescription = "Editar pregunta"
                                 )
                             }
-                            IconButton(onClick = {
-                                if (indiceEditando == idx) limpiarCamposPregunta()
-                                preguntasAgregadas = preguntasAgregadas.filterIndexed { i, _ -> i != idx }
-                            }) {
+
+                            IconButton(
+
+                                enabled = habilitado,
+
+                                onClick = {
+
+                                    val editando = indiceEditando
+
+                                    if (editando == index) {
+
+                                        limpiarCamposPregunta()
+
+                                    } else if (
+                                        editando != null &&
+                                        index < editando
+                                    ) {
+
+                                        indiceEditando = editando - 1
+                                    }
+
+                                    preguntasAgregadas =
+                                        preguntasAgregadas.filterIndexed {
+
+                                                i, _ -> i != index
+                                        }
+                                }
+
+                            ) {
+
                                 Icon(
-                                    imageVector = Icons.Default.Delete,
+
+                                    Icons.Default.Delete,
+
                                     contentDescription = "Eliminar pregunta",
+
                                     tint = MaterialTheme.colorScheme.error
                                 )
                             }
@@ -125,197 +368,324 @@ fun CrearCuestionarioForm(
             }
 
             HorizontalDivider()
+
             Text(
-                text = if (indiceEditando != null) "Editando pregunta #${indiceEditando!! + 1}:" else "Nueva pregunta:",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (indiceEditando != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+
+                text = if (indiceEditando != null)
+
+                    "Editando pregunta ${indiceEditando!! + 1}"
+
+                else
+
+                    "Agregar pregunta",
+
+                fontWeight = FontWeight.Bold
             )
 
             OutlinedTextField(
+
                 value = enunciado,
-                onValueChange = { enunciado = it },
-                label = { Text("Pregunta") },
+
+                onValueChange = {
+                    enunciado = it
+                    errorPregunta = null
+                },
+
+                label = {
+                    Text("Enunciado")
+                },
+
+                enabled = habilitado,
+
                 modifier = Modifier.fillMaxWidth()
             )
 
-            listOf(
-                Triple(0, op1) { v: String -> op1 = v },
-                Triple(1, op2) { v: String -> op2 = v },
-                Triple(2, op3) { v: String -> op3 = v }
-            ).forEach { (idx, valor, setter) ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            val alternativas = listOf(op1, op2, op3)
+
+            alternativas.forEachIndexed { index, opcion ->
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+
                     RadioButton(
-                        selected = correctaIdx == idx,
-                        onClick = { correctaIdx = idx }
-                    )
-                    OutlinedTextField(
-                        value = valor,
-                        onValueChange = setter,
-                        label = {
-                            Text("Alternativa ${idx + 1} ${if (correctaIdx == idx) "(Correcta)" else ""}")
+
+                        selected = correctaIdx == index,
+
+                        onClick = {
+                            correctaIdx = index
                         },
+
+                        enabled = habilitado
+                    )
+
+                    OutlinedTextField(
+
+                        value = opcion,
+
+                        onValueChange = {
+
+                            when (index) {
+
+                                0 -> op1 = it
+                                1 -> op2 = it
+                                2 -> op3 = it
+                            }
+
+                            errorPregunta = null
+                        },
+
+                        label = {
+
+                            Text(
+
+                                "Alternativa ${index + 1}" +
+
+                                        if (correctaIdx == index)
+                                            " (Correcta)"
+                                        else
+                                            ""
+                            )
+                        },
+
+                        enabled = habilitado,
+
                         modifier = Modifier.weight(1f),
+
                         singleLine = true
                     )
                 }
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = puntosTxt,
-                    onValueChange = { puntosTxt = it.filter { c -> c.isDigit() } },
-                    label = { Text("Puntos") },
-                    modifier = Modifier.width(100.dp),
-                    singleLine = true
+            OutlinedTextField(
+
+                value = puntosTxt,
+
+                onValueChange = {
+
+                    puntosTxt = it.filter { c ->
+                        c.isDigit()
+                    }
+
+                    errorPregunta = null
+                },
+
+                label = {
+                    Text("Puntaje de la pregunta")
+                },
+
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number
+                ),
+
+                enabled = habilitado,
+
+                modifier = Modifier.fillMaxWidth(),
+
+                singleLine = true
+            )
+
+            errorPregunta?.let {
+
+                Text(
+
+                    text = it,
+
+                    color = MaterialTheme.colorScheme.error
                 )
-                OutlinedButton(
-                    onClick = {
-                        if (enunciado.isNotBlank() && op1.isNotBlank() && op2.isNotBlank() && op3.isNotBlank()) {
-                            val nuevaPregunta = PreguntaItem(
-                                enunciado = enunciado.trim(),
-                                opciones = listOf(op1.trim(), op2.trim(), op3.trim()),
-                                correctaIndex = correctaIdx,
-                                puntos = puntosTxt.toIntOrNull() ?: 10
-                            )
-                            val editIdx = indiceEditando
-                            preguntasAgregadas = if (editIdx != null) {
-                                preguntasAgregadas.mapIndexed { i, item -> if (i == editIdx) nuevaPregunta else item }
-                            } else {
-                                preguntasAgregadas + nuevaPregunta
+            }
+
+            OutlinedButton(
+
+                enabled = habilitado,
+
+                modifier = Modifier.fillMaxWidth(),
+
+                onClick = {
+
+                    val puntos = puntosTxt.toIntOrNull()
+
+                    val opciones = listOf(
+                        op1.trim(),
+                        op2.trim(),
+                        op3.trim()
+                    )
+
+                    errorPregunta = validarPreguntaCuestionario(
+                        enunciado,
+                        opciones,
+                        puntos,
+                        correctaIdx
+                    )
+
+                    val indice = indiceEditando
+
+                    if (
+                        indice == null &&
+                        preguntasAgregadas.size >= 50
+                    ) {
+
+                        errorPregunta = "Máximo 50 preguntas"
+                    }
+
+                    if (errorPregunta == null && puntos != null) {
+
+                        val pregunta = PreguntaItem(
+
+                            enunciado = enunciado.trim(),
+
+                            opciones = opciones,
+
+                            correctaIndex = correctaIdx,
+
+                            puntos = puntos
+                        )
+
+                        preguntasAgregadas = if (indice == null) {
+
+                            preguntasAgregadas + pregunta
+
+                        } else {
+
+                            preguntasAgregadas.mapIndexed {
+
+                                    i, actual ->
+
+                                if (i == indice)
+                                    pregunta
+                                else
+                                    actual
                             }
-                            limpiarCamposPregunta()
                         }
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(if (indiceEditando != null) "Actualizar pregunta" else "+ Añadir pregunta")
+
+                        limpiarCamposPregunta()
+                    }
                 }
+
+            ) {
+
+                Icon(
+
+                    if (indiceEditando == null)
+                        Icons.Default.Add
+                    else
+                        Icons.Default.Check,
+
+                    contentDescription = null
+                )
+
+                Spacer(Modifier.width(8.dp))
+
+                Text(
+
+                    if (indiceEditando == null)
+                        "Añadir pregunta"
+                    else
+                        "Actualizar pregunta"
+                )
             }
 
             if (indiceEditando != null) {
+
                 TextButton(
-                    onClick = { limpiarCamposPregunta() },
-                    modifier = Modifier.align(Alignment.End)
+
+                    onClick = {
+                        limpiarCamposPregunta()
+                    },
+
+                    enabled = habilitado
+
                 ) {
-                    Text("Cancelar edición")
+
+                    Text("Cancelar edición de pregunta")
                 }
             }
 
-            if (preguntasAgregadas.isNotEmpty() && titulo.isNotBlank() && indiceEditando == null) {
-                Button(
-                    onClick = {
+            HorizontalDivider()
+
+            errorFormulario?.let {
+
+                Text(
+
+                    text = it,
+
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
+            // ==========================
+            // GUARDAR CUESTIONARIO
+            // ==========================
+
+            Button(
+
+                enabled = habilitado,
+
+                modifier = Modifier.fillMaxWidth(),
+
+                onClick = {
+
+                    errorFormulario = when {
+
+                        validarTituloCuestionario(titulo) != null ->
+
+                            validarTituloCuestionario(titulo)
+
+                        preguntasAgregadas.isEmpty() ->
+
+                            "Agrega al menos una pregunta"
+
+                        indiceEditando != null ->
+
+                            "Debes guardar la pregunta que estás editando"
+
+                        enunciado.isNotBlank() ||
+                                op1.isNotBlank() ||
+                                op2.isNotBlank() ||
+                                op3.isNotBlank() ->
+
+                            "Añade la pregunta pendiente antes de guardar"
+
+                        else -> null
+                    }
+
+                    if (errorFormulario == null) {
+
                         onGuardar(
+
                             CuestionarioItem(
-                                id = System.currentTimeMillis(),
+
+                                id = cuestionarioInicial?.id ?: 0L,
+
                                 titulo = titulo.trim(),
+
                                 preguntas = preguntasAgregadas
                             )
                         )
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Guardar Cuestionario (${preguntasAgregadas.size} preg.)")
+                    }
                 }
+
+            ) {
+
+                Icon(Icons.Default.Save, null)
+
+                Spacer(Modifier.width(8.dp))
+
+                Text(
+
+                    if (!habilitado)
+
+                        "Guardando..."
+
+                    else if (esEdicion)
+
+                        "Guardar cambios"
+
+                    else
+
+                        "Publicar cuestionario"
+                )
             }
         }
     }
-}
-
-@Composable
-fun ResolverCuestionarioDialog(
-    cuestionario: CuestionarioItem,
-    onDismiss: () -> Unit,
-    onFinalizar: (Int) -> Unit
-) {
-    val respuestas = remember { mutableStateMapOf<Int, Int>() }
-    var puntajeResultado by remember { mutableStateOf<Int?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(cuestionario.titulo, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (puntajeResultado != null) {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("Evaluación Completada", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "Obtuviste $puntajeResultado de ${cuestionario.puntajeMaximo} puntos",
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                } else {
-                    cuestionario.preguntas.forEachIndexed { pIndex, pregunta ->
-                        Column {
-                            Text(
-                                text = "${pIndex + 1}. ${pregunta.enunciado} (${pregunta.puntos} pts)",
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            pregunta.opciones.forEachIndexed { oIndex, opcion ->
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { respuestas[pIndex] = oIndex }
-                                ) {
-                                    RadioButton(
-                                        selected = respuestas[pIndex] == oIndex,
-                                        onClick = { respuestas[pIndex] = oIndex }
-                                    )
-                                    Text(opcion)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (puntajeResultado != null) {
-                Button(onClick = onDismiss) {
-                    Text("Cerrar")
-                }
-            } else {
-                Button(
-                    enabled = respuestas.size == cuestionario.preguntas.size,
-                    onClick = {
-                        val total = calcularPuntajeCuestionario(cuestionario.preguntas, respuestas)
-                        puntajeResultado = total
-                        onFinalizar(total)
-                    }
-                ) {
-                    Text("Finalizar y Ver Puntaje")
-                }
-            }
-        },
-        dismissButton = {
-            if (puntajeResultado == null) {
-                TextButton(onClick = onDismiss) {
-                    Text("Cancelar")
-                }
-            }
-        }
-    )
 }

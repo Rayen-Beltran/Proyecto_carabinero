@@ -2,6 +2,7 @@ package com.example.proyectocarabinero.ui
 
 import android.content.Context
 import android.content.Intent
+import com.example.proyectocarabinero.viewmodel.MainViewModel
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,7 +35,8 @@ import java.io.File
 @Composable
 fun MateriasScreen(
     materiaSeleccionada: MateriaItem?,
-    onSeleccionarMateria: (MateriaItem?) -> Unit
+    onSeleccionarMateria: (MateriaItem?) -> Unit,
+    sesion: MainViewModel
 ) {
     if (materiaSeleccionada == null) {
         LazyColumn(
@@ -50,7 +52,10 @@ fun MateriasScreen(
             }
         }
     } else {
-        DetalleMateriaScreen(materia = materiaSeleccionada)
+        DetalleMateriaScreen(
+            materia = materiaSeleccionada,
+            sesion = sesion
+        )
     }
 }
 
@@ -121,7 +126,10 @@ private fun MateriaCard(
 }
 
 @Composable
-private fun DetalleMateriaScreen(materia: MateriaItem) {
+private fun DetalleMateriaScreen(
+    materia: MateriaItem,
+    sesion: MainViewModel
+) {
     val context = LocalContext.current
     val carpetaMateria = remember(materia.id) {
         File(context.filesDir, "materia_${materia.id}").apply { mkdirs() }
@@ -141,9 +149,6 @@ private fun DetalleMateriaScreen(materia: MateriaItem) {
     var detalleAnuncio by remember { mutableStateOf("") }
     var anuncios by remember(materia.id) { mutableStateOf(cargarAnunciosMateria(carpetaMateria)) }
 
-    var cuestionarios by remember(materia.id) { mutableStateOf(cargarCuestionariosMateria(carpetaMateria)) }
-    var creandoCuestionario by remember { mutableStateOf(false) }
-    var cuestionarioEnCurso by remember { mutableStateOf<CuestionarioItem?>(null) }
 
     val listaArchivosGuardados = remember(refrescarArchivos, materia.id) {
         carpetaMateria.listFiles()
@@ -353,95 +358,58 @@ private fun DetalleMateriaScreen(materia: MateriaItem) {
                         HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
 
                         // 3. CUESTIONARIOS Y EVALUACIONES
+
                         ListItem(
+
                             headlineContent = {
-                                Text("Cuestionarios y Evaluaciones (${cuestionarios.size})", fontWeight = FontWeight.Medium)
+
+                                Text(
+                                    "Cuestionarios y Evaluaciones",
+                                    fontWeight = FontWeight.Medium
+                                )
                             },
+
                             leadingContent = {
+
                                 Icon(
+
                                     imageVector = Icons.Default.Assignment,
+
                                     contentDescription = null,
+
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             },
-                            modifier = Modifier.clickable { mostrarCuestionarios = !mostrarCuestionarios }
+
+                            modifier = Modifier.clickable {
+
+                                mostrarCuestionarios = !mostrarCuestionarios
+                            }
                         )
 
-                        AnimatedVisibility(visible = mostrarCuestionarios) {
+                        AnimatedVisibility(
+                            visible = mostrarCuestionarios
+                        ) {
+
                             Column(
+
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = { creandoCuestionario = !creandoCuestionario },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Default.Add, contentDescription = null)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(if (creandoCuestionario) "Cancelar creación" else "Subir nuevo cuestionario")
-                                }
-
-                                if (creandoCuestionario) {
-                                    CrearCuestionarioForm(
-                                        onGuardar = { nuevoCuestionario ->
-                                            cuestionarios = cuestionarios + nuevoCuestionario
-                                            guardarCuestionariosMateria(carpetaMateria, cuestionarios)
-                                            creandoCuestionario = false
-                                        }
+                                    .padding(
+                                        horizontal = 16.dp,
+                                        vertical = 8.dp
                                     )
-                                }
 
-                                cuestionarios.forEach { quiz ->
-                                    Card(
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                        ),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(quiz.titulo, fontWeight = FontWeight.Bold)
-                                                Text(
-                                                    text = "${quiz.preguntas.size} preguntas • Total: ${quiz.puntajeMaximo} pts",
-                                                    fontSize = 12.sp
-                                                )
-                                                if (quiz.ultimoPuntaje != null) {
-                                                    Text(
-                                                        text = "Puntaje obtenido: ${quiz.ultimoPuntaje} / ${quiz.puntajeMaximo} pts",
-                                                        fontSize = 13.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.primary
-                                                    )
-                                                }
-                                            }
-                                            Button(onClick = { cuestionarioEnCurso = quiz }) {
-                                                Text(if (quiz.ultimoPuntaje == null) "Responder" else "Reintentar")
-                                            }
-                                            IconButton(onClick = {
-                                                cuestionarios = cuestionarios.filterNot { it.id == quiz.id }
-                                                guardarCuestionariosMateria(carpetaMateria, cuestionarios)
-                                            }) {
-                                                Icon(
-                                                    Icons.Default.Delete,
-                                                    contentDescription = "Eliminar cuestionario",
-                                                    tint = MaterialTheme.colorScheme.error
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
+                            ) {
+
+                                CuestionariosRemotosScreen(
+
+                                    materia = materia,
+
+                                    sesion = sesion
+                                )
                             }
                         }
-
-                        HorizontalDivider(modifier = Modifier.padding(start = 56.dp))
-
                         // 4. AGREGAR DOCUMENTO
                         ListItem(
                             headlineContent = {
@@ -598,18 +566,6 @@ private fun DetalleMateriaScreen(materia: MateriaItem) {
         }
     }
 
-    cuestionarioEnCurso?.let { quiz ->
-        ResolverCuestionarioDialog(
-            cuestionario = quiz,
-            onDismiss = { cuestionarioEnCurso = null },
-            onFinalizar = { puntajeObtenido ->
-                cuestionarios = cuestionarios.map {
-                    if (it.id == quiz.id) it.copy(ultimoPuntaje = puntajeObtenido) else it
-                }
-                guardarCuestionariosMateria(carpetaMateria, cuestionarios)
-            }
-        )
-    }
 }
 
 private fun abrirDocumento(context: Context, file: File) {
