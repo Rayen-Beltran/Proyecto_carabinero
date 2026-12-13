@@ -112,6 +112,8 @@ public class DataInitializer implements CommandLineRunner {
                 Rol.ADMINISTRADOR, "ADMIN_PASSWORD"
         );
 
+    } // Cierre del método run
+
     private void crearUsuario(
             String nombre,
             String apellido,
