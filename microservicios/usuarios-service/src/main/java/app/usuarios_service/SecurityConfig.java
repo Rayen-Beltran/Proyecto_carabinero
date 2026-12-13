@@ -196,6 +196,15 @@ public class SecurityConfig {
                                 "/api/admin/**"
                         ).hasRole("ADMINISTRADOR")
 
+                        .requestMatchers(
+                                "/api/cuestionarios",
+                                "/api/cuestionarios/**"
+                        ).hasAnyRole(
+                                "ALUMNO",
+                                "PROFESOR",
+                                "ADMINISTRADOR"
+                        )
+
                         .anyRequest().denyAll()
                 )
 
