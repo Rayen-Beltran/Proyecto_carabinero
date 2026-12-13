@@ -205,6 +205,15 @@ public class SecurityConfig {
                                 "ADMINISTRADOR"
                         )
 
+                        .requestMatchers(
+                                "/api/materias",
+                                "/api/materias/**"
+                        ).hasAnyRole(
+                                "ALUMNO",
+                                "PROFESOR",
+                                "ADMINISTRADOR"
+                        )
+
                         .anyRequest().denyAll()
                 )
 
