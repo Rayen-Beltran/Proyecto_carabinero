@@ -188,9 +188,23 @@ public class SecurityConfig {
                         ).authenticated()
 
                         .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/auth/me"
+                        ).hasAnyRole(
+                                "ALUMNO",
+                                "PROFESOR",
+                                "ADMINISTRADOR"
+                        )
+
+                        .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/cambiar-password"
-                        ).hasRole("PENDIENTE_PASSWORD")
+                        ).hasAnyRole(
+                                "PENDIENTE_PASSWORD",
+                                "ALUMNO",
+                                "PROFESOR",
+                                "ADMINISTRADOR"
+                        )
 
                         .requestMatchers(
                                 "/api/admin/**"

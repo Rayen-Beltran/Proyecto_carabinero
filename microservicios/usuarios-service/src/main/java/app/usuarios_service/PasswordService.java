@@ -35,25 +35,27 @@ public class PasswordService {
                 ));
 
         if (!usuario.isActivo()) {
+
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Cuenta desactivada"
             );
         }
 
-        if (!usuario.isCambiarPassword()) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "El cambio inicial ya fue realizado"
-            );
-        }
+        String actual = request.passwordActual();
+        String nueva = request.passwordNueva();
 
-        if (request.passwordActual().getBytes(
-                StandardCharsets.UTF_8).length > 72 ||
-                !passwordEncoder.matches(
-                        request.passwordActual(),
-                        usuario.getPassword()
-                )) {
+        // VALIDAR CONTRASEÑA ACTUAL
+
+        if (
+                actual == null ||
+                        actual.isBlank() ||
+                        actual.getBytes(StandardCharsets.UTF_8).length > 72 ||
+                        !passwordEncoder.matches(
+                                actual,
+                                usuario.getPassword()
+                        )
+        ) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
@@ -61,16 +63,22 @@ public class PasswordService {
             );
         }
 
-        String nueva = request.passwordNueva();
+        // VALIDAR CONTRASEÑA NUEVA
 
-        if (nueva.length() < 12 ||
-                nueva.getBytes(StandardCharsets.UTF_8).length > 72) {
+        if (
+                nueva == null ||
+                        nueva.isBlank() ||
+                        nueva.length() < 12 ||
+                        nueva.getBytes(StandardCharsets.UTF_8).length > 72
+        ) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "La nueva contraseña no es válida"
             );
         }
+
+        // EVITAR REUTILIZAR CONTRASEÑA ACTUAL
 
         if (passwordEncoder.matches(
                 nueva,
@@ -82,6 +90,8 @@ public class PasswordService {
                     "La nueva contraseña debe ser diferente"
             );
         }
+
+        // GUARDAR CONTRASEÑA CIFRADA CON HASH
 
         usuario.setPassword(
                 passwordEncoder.encode(nueva)
