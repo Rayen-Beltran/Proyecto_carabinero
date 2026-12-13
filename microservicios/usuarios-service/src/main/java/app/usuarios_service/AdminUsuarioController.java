@@ -23,13 +23,10 @@ public class AdminUsuarioController {
     public AdminUsuarioController(
             AdminUsuarioService service
     ) {
-
         this.service = service;
     }
 
-    // ==========================
     // LISTAR USUARIOS
-    // ==========================
 
     @GetMapping
     public List<UsuarioResponse> listar() {
@@ -40,9 +37,7 @@ public class AdminUsuarioController {
                 .toList();
     }
 
-    // ==========================
     // BUSCAR USUARIO
-    // ==========================
 
     @GetMapping("/{id}")
     public UsuarioResponse buscar(
@@ -54,9 +49,7 @@ public class AdminUsuarioController {
         );
     }
 
-    // ==========================
     // CREAR USUARIO
-    // ==========================
 
     @PostMapping
     public ResponseEntity<UsuarioCreadoResponse> crear(
@@ -82,9 +75,7 @@ public class AdminUsuarioController {
                 .body(respuesta);
     }
 
-    // ==========================
     // EDITAR USUARIO
-    // ==========================
 
     @PutMapping("/{id}")
     public UsuarioResponse editar(
@@ -92,18 +83,53 @@ public class AdminUsuarioController {
             @Valid @RequestBody EditarUsuarioRequest request
     ) {
 
-        Usuario usuario = service.editar(
-                id,
-                request.nombre(),
-                request.apellido()
+        return convertir(
+                service.editar(
+                        id,
+                        request.nombre(),
+                        request.apellido()
+                )
         );
-
-        return convertir(usuario);
     }
 
-    // ==========================
+    // ACTIVAR O DESACTIVAR USUARIO
+
+    @PatchMapping("/{id}/estado")
+    public UsuarioResponse cambiarEstado(
+            @PathVariable Long id,
+            @Valid @RequestBody EstadoUsuarioRequest request
+    ) {
+
+        return convertir(
+                service.cambiarEstado(
+                        id,
+                        request.activo()
+                )
+        );
+    }
+
+    // RESTABLECER CONTRASEÑA
+
+    @PostMapping("/{id}/restablecer-password")
+    public ResponseEntity<UsuarioCreadoResponse> restablecerPassword(
+            @PathVariable Long id
+    ) {
+
+        AdminUsuarioService.UsuarioCreado resultado =
+                service.restablecerPassword(id);
+
+        UsuarioCreadoResponse respuesta =
+                new UsuarioCreadoResponse(
+                        convertir(resultado.usuario()),
+                        resultado.passwordTemporal()
+                );
+
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(respuesta);
+    }
+
     // CONVERTIR A DTO
-    // ==========================
 
     private UsuarioResponse convertir(
             Usuario usuario
@@ -120,9 +146,7 @@ public class AdminUsuarioController {
         );
     }
 
-    // ==========================
     // DTOs
-    // ==========================
 
     public record CrearUsuarioRequest(
 
@@ -149,6 +173,14 @@ public class AdminUsuarioController {
             @NotBlank
             @Size(max = 60)
             String apellido
+
+    ) {
+    }
+
+    public record EstadoUsuarioRequest(
+
+            @NotNull
+            Boolean activo
 
     ) {
     }

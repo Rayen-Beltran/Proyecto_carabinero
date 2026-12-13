@@ -89,6 +89,6 @@ public class PasswordService {
 
         usuario.setCambiarPassword(false);
 
-        return repository.save(usuario);
+        return repository.saveAndFlush(usuario);
     }
 }

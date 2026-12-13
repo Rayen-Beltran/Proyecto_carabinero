@@ -33,6 +33,11 @@ public class Usuario {
     @Column(nullable = false)
     private boolean cambiarPassword = true;
 
+    @Version
+    @JsonIgnore
+    @Column(name = "version_sesion", nullable = false)
+    private long versionSesion = 0;
+
     public Usuario() {
     }
 
@@ -94,5 +99,9 @@ public class Usuario {
 
     public void setCambiarPassword(boolean cambiarPassword) {
         this.cambiarPassword = cambiarPassword;
+    }
+
+    public long getVersionSesion() {
+        return versionSesion;
     }
 }

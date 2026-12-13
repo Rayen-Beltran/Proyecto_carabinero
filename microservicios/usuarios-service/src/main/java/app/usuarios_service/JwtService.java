@@ -26,14 +26,44 @@ public class JwtService {
                 : usuario.getRol().name();
 
         JwtClaimsSet claims = JwtClaimsSet.builder()
+
                 .issuer("carabinero-usuarios")
+
                 .issuedAt(ahora)
-                .expiresAt(ahora.plus(1, ChronoUnit.HOURS))
-                .subject(usuario.getId().toString())
-                .claim("correo", usuario.getCorreo())
-                .claim("rol", usuario.getRol().name())
-                .claim("cambiarPassword", usuario.isCambiarPassword())
-                .claim("roles", List.of(autoridad))
+
+                .expiresAt(
+                        ahora.plus(1, ChronoUnit.HOURS)
+                )
+
+                .subject(
+                        usuario.getId().toString()
+                )
+
+                .claim(
+                        "correo",
+                        usuario.getCorreo()
+                )
+
+                .claim(
+                        "rol",
+                        usuario.getRol().name()
+                )
+
+                .claim(
+                        "cambiarPassword",
+                        usuario.isCambiarPassword()
+                )
+
+                .claim(
+                        "versionSesion",
+                        Long.toString(usuario.getVersionSesion())
+                )
+
+                .claim(
+                        "roles",
+                        List.of(autoridad)
+                )
+
                 .build();
 
         JwsHeader header = JwsHeader
@@ -41,7 +71,10 @@ public class JwtService {
                 .build();
 
         return encoder.encode(
-                JwtEncoderParameters.from(header, claims)
+                JwtEncoderParameters.from(
+                        header,
+                        claims
+                )
         ).getTokenValue();
     }
 }

@@ -30,19 +30,14 @@ public class AdminUsuarioService {
         this.generadorCorreo = generadorCorreo;
     }
 
-    // ==========================
     // LISTAR USUARIOS
-    // ==========================
 
     @Transactional(readOnly = true)
     public List<Usuario> listar() {
-
         return repository.findAll();
     }
 
-    // ==========================
     // BUSCAR USUARIO
-    // ==========================
 
     @Transactional(readOnly = true)
     public Usuario buscar(Long id) {
@@ -56,9 +51,7 @@ public class AdminUsuarioService {
                 );
     }
 
-    // ==========================
     // CREAR USUARIO
-    // ==========================
 
     @Transactional
     public UsuarioCreado crear(
@@ -99,15 +92,10 @@ public class AdminUsuarioService {
         Usuario usuario = new Usuario();
 
         usuario.setNombre(nombre.trim());
-
         usuario.setApellido(apellido.trim());
-
         usuario.setCorreo(correo);
-
         usuario.setRol(rol);
-
         usuario.setActivo(true);
-
         usuario.setCambiarPassword(true);
 
         usuario.setPassword(
@@ -132,9 +120,7 @@ public class AdminUsuarioService {
         );
     }
 
-    // ==========================
     // EDITAR USUARIO
-    // ==========================
 
     @Transactional
     public Usuario editar(
@@ -148,15 +134,65 @@ public class AdminUsuarioService {
         protegerAdministrador(usuario);
 
         usuario.setNombre(nombre.trim());
-
         usuario.setApellido(apellido.trim());
 
-        return repository.save(usuario);
+        return repository.saveAndFlush(usuario);
     }
 
-    // ==========================
-    // SEGURIDAD
-    // ==========================
+    // ACTIVAR O DESACTIVAR CUENTA
+
+    @Transactional
+    public Usuario cambiarEstado(
+            Long id,
+            boolean activo
+    ) {
+
+        Usuario usuario = buscar(id);
+
+        protegerAdministrador(usuario);
+
+        usuario.setActivo(activo);
+
+        return repository.saveAndFlush(usuario);
+    }
+
+    // RESTABLECER CONTRASEÑA
+
+    @Transactional
+    public UsuarioCreado restablecerPassword(
+            Long id
+    ) {
+
+        Usuario usuario = buscar(id);
+
+        protegerAdministrador(usuario);
+
+        if (!usuario.isActivo()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Debes activar la cuenta primero"
+            );
+        }
+
+        String passwordTemporal =
+                generarPasswordTemporal();
+
+        usuario.setPassword(
+                passwordEncoder.encode(passwordTemporal)
+        );
+
+        usuario.setCambiarPassword(true);
+
+        usuario = repository.saveAndFlush(usuario);
+
+        return new UsuarioCreado(
+                usuario,
+                passwordTemporal
+        );
+    }
+
+    // PROTEGER ADMINISTRADOR
 
     private void protegerAdministrador(
             Usuario usuario
@@ -170,6 +206,8 @@ public class AdminUsuarioService {
             );
         }
     }
+
+    // GENERAR CONTRASEÑA SEGURA
 
     private String generarPasswordTemporal() {
 
