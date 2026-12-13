@@ -34,24 +34,38 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
+
         return new BCryptPasswordEncoder();
     }
+
+    // ==========================
+    // CLAVE JWT
+    // ==========================
 
     @Bean
     public SecretKey jwtKey(
             @Value("${app.jwt.secret}") String secret
     ) {
 
-        byte[] bytes = Base64.getDecoder().decode(secret);
+        byte[] bytes = Base64.getDecoder()
+                .decode(secret);
 
         if (bytes.length < 32) {
+
             throw new IllegalArgumentException(
                     "La clave JWT debe tener al menos 32 bytes"
             );
         }
 
-        return new SecretKeySpec(bytes, "HmacSHA256");
+        return new SecretKeySpec(
+                bytes,
+                "HmacSHA256"
+        );
     }
+
+    // ==========================
+    // GENERAR JWT
+    // ==========================
 
     @Bean
     public JwtEncoder jwtEncoder(SecretKey key) {
@@ -61,6 +75,10 @@ public class SecurityConfig {
                 .algorithm(MacAlgorithm.HS256)
                 .build();
     }
+
+    // ==========================
+    // VALIDAR JWT
+    // ==========================
 
     @Bean
     public JwtDecoder jwtDecoder(
@@ -80,20 +98,26 @@ public class SecurityConfig {
                 Long id = Long.valueOf(jwt.getSubject());
 
                 boolean valido = repository.findById(id)
+
                         .filter(Usuario::isActivo)
+
                         .filter(u -> u.getRol().name().equals(
                                 jwt.getClaimAsString("rol")
                         ))
+
                         .filter(u -> u.getCorreo().equals(
                                 jwt.getClaimAsString("correo")
                         ))
+
                         .filter(u -> Objects.equals(
                                 u.isCambiarPassword(),
                                 jwt.getClaimAsBoolean("cambiarPassword")
                         ))
+
                         .isPresent();
 
                 if (valido) {
+
                     return OAuth2TokenValidatorResult.success();
                 }
 
@@ -118,22 +142,34 @@ public class SecurityConfig {
         return decoder;
     }
 
+    // ==========================
+    // IDENTIFICAR ROLES
+    // ==========================
+
     @Bean
-    public JwtAuthenticationConverter jwtAuthenticationConverter() {
+    public JwtAuthenticationConverter
+    jwtAuthenticationConverter() {
 
         JwtGrantedAuthoritiesConverter authorities =
                 new JwtGrantedAuthoritiesConverter();
 
         authorities.setAuthoritiesClaimName("roles");
+
         authorities.setAuthorityPrefix("ROLE_");
 
         JwtAuthenticationConverter converter =
                 new JwtAuthenticationConverter();
 
-        converter.setJwtGrantedAuthoritiesConverter(authorities);
+        converter.setJwtGrantedAuthoritiesConverter(
+                authorities
+        );
 
         return converter;
     }
+
+    // ==========================
+    // PERMISOS DE ENDPOINTS
+    // ==========================
 
     @Bean
     public SecurityFilterChain securityFilterChain(
@@ -142,6 +178,7 @@ public class SecurityConfig {
     ) throws Exception {
 
         http
+
                 .csrf(csrf -> csrf.disable())
 
                 .sessionManagement(session -> session
@@ -156,27 +193,44 @@ public class SecurityConfig {
                                 DispatcherType.ERROR
                         ).permitAll()
 
+                        // Inicio de sesión público
+
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/login"
                         ).permitAll()
+
+                        // Consultar perfil
 
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/auth/me"
                         ).authenticated()
 
+                        // Cambio obligatorio de contraseña
+
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/cambiar-password"
                         ).hasRole("PENDIENTE_PASSWORD")
 
+                        // Administración exclusiva de Rayen
+
+                        .requestMatchers(
+                                "/api/admin/**"
+                        ).hasRole("ADMINISTRADOR")
+
+                        // Bloquear cualquier otra solicitud
+
                         .anyRequest().denyAll()
                 )
 
                 .oauth2ResourceServer(oauth -> oauth
+
                         .jwt(jwt -> jwt
-                                .jwtAuthenticationConverter(converter)
+                                .jwtAuthenticationConverter(
+                                        converter
+                                )
                         )
                 );
 
