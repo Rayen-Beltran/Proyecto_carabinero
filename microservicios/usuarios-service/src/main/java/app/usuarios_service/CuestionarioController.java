@@ -83,7 +83,7 @@ public class CuestionarioController {
     // ==========================
 
     @PostMapping("/{id}/intentos")
-    @PreAuthorize("hasAnyRole('ALUMNO','ADMINISTRADOR')")
+    @PreAuthorize("hasRole('ALUMNO')")
     public CuestionarioService.Resultado resolver(
             @PathVariable Long id,
             @AuthenticationPrincipal Jwt jwt,
