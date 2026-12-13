@@ -108,10 +108,9 @@ public class DataInitializer implements CommandLineRunner {
 
         crearUsuario(
                 "Rayen", "",
-                "rayen@admim.cl",
+                "rayen@admin.cl",
                 Rol.ADMINISTRADOR, "ADMIN_PASSWORD"
         );
-    }
 
     private void crearUsuario(
             String nombre,

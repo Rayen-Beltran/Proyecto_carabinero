@@ -24,7 +24,7 @@ public final class IdentificadorRol {
         }
 
         // ADMINISTRADOR EXCLUSIVO
-        if (correo.equals("rayen@admim.cl")) {
+        if (correo.equals("rayen@admin.cl")) {
             return Rol.ADMINISTRADOR;
         }
 
